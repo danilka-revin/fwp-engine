@@ -40,8 +40,8 @@ fwp.exe --doctor   # прогнать каждую обоину через ре�
 Готовые сборки — на странице [Releases](https://github.com/danilka-revin/fwp-engine/releases).
 
 Файлы лежат и на странице релиза, и в репозитории — `dist/fwp-setup.exe`,
-`dist/fwp-windows-x86_64.exe`, `dist/SHA256SUMS.txt` (прямые ссылки не зависят от
-вложений релиза и от CDN, который может быть недоступен).
+`dist/fwp-windows-x86_64.exe`, `dist/SHA256SUMS.txt`; они не зависят от вложений
+релиза и раздаются через тот же хост GitHub, что и проверка обновлений.
 
 - **`fwp-setup.exe`** — установщик (~1.5 МБ). Распаковывает `fwp.exe` в
   `%LOCALAPPDATA%\fwp`, сверяет SHA-256 встроенного бинарника перед записью, создаёт
