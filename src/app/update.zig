@@ -198,11 +198,13 @@ pub const api_latest = "https://api.github.com/repos/" ++ cli.repo ++ "/releases
 
 /// Releases whose assets are not attached (or not reachable) still carry the same
 /// files in the repository under `dist/`, so an install never depends on the
-/// attachment upload having happened.
-pub const dist_base = "https://raw.githubusercontent.com/" ++ cli.repo ++ "/main/dist/";
-pub const dist_installer = dist_base ++ "fwp-setup.exe";
-pub const dist_portable = dist_base ++ "fwp-windows-x86_64.exe";
-pub const dist_sums = dist_base ++ "SHA256SUMS.txt";
+/// attachment upload having happened. Served through the REST contents API: it is
+/// the same host the release check already uses, and it streams the file verbatim.
+pub const dist_base = "https://api.github.com/repos/" ++ cli.repo ++ "/contents/dist/";
+pub const dist_ref = "?ref=main";
+pub const dist_installer = dist_base ++ "fwp-setup.exe" ++ dist_ref;
+pub const dist_portable = dist_base ++ "fwp-windows-x86_64.exe" ++ dist_ref;
+pub const dist_sums = dist_base ++ "SHA256SUMS.txt" ++ dist_ref;
 
 /// Points `asset_url` at the repository copy under `dist/` when the release has no
 /// usable attachment. Owns the strings: `Release.deinit` frees every field.
@@ -334,6 +336,9 @@ fn fetchIntoFile(
         // and release assets already come back as an octet stream.
         .extra_headers = &.{
             .{ .name = "User-Agent", .value = "fwp/" ++ cli.version },
+            // The repository mirror is served by the REST API, which needs the raw
+            // media type to stream the file instead of base64 JSON.
+            .{ .name = "Accept", .value = "application/vnd.github.raw" },
         },
     });
     defer req.deinit();
