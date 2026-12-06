@@ -1,5 +1,8 @@
 .zig-cache/
 zig-out/
 *.exe
+# Release binaries that ship with a tag (GitHub release assets are uploaded by
+# tools/publish-release.sh; this copy keeps older tags downloadable).
+!dist/*.exe
 *.pdb
 *.obj

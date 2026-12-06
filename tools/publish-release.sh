@@ -31,6 +31,11 @@ PY
 
 (cd "$out" && sha256sum fwp-setup.exe fwp-windows-x86_64.exe > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
+echo "== dist/ mirror =="
+mkdir -p "$root/dist"
+cp "$out/fwp-setup.exe" "$out/fwp-windows-x86_64.exe" "$out/SHA256SUMS.txt" "$root/dist/"
+echo "  copied to dist/ (commit it so releases without attachments stay installable)"
+
 echo "== release $tag =="
 if ! id=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
     "https://api.github.com/repos/$repo/releases/tags/$tag" |
