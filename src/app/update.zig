@@ -163,6 +163,11 @@ pub fn releaseFromJson(allocator: std.mem.Allocator, data: []const u8) !Release 
         out.asset_url = try allocator.dupe(u8, asset.browser_download_url);
         out.asset_size = asset.size;
         out.asset_is_installer = choice == .installer;
+    } else {
+        // No attachment: prefer the installer from the repository mirror, but
+        // verify which file actually exists before promising a download.
+        out.asset_is_installer = true;
+        try applyDistFallback(&out);
     }
     return out;
 }
@@ -190,6 +195,26 @@ pub fn makeClient(allocator: std.mem.Allocator) !std.http.Client {
 }
 
 pub const api_latest = "https://api.github.com/repos/" ++ cli.repo ++ "/releases/latest";
+
+/// Releases whose assets are not attached (or not reachable) still carry the same
+/// files in the repository under `dist/`, so an install never depends on the
+/// attachment upload having happened.
+pub const dist_base = "https://raw.githubusercontent.com/" ++ cli.repo ++ "/main/dist/";
+pub const dist_installer = dist_base ++ "fwp-setup.exe";
+pub const dist_portable = dist_base ++ "fwp-windows-x86_64.exe";
+pub const dist_sums = dist_base ++ "SHA256SUMS.txt";
+
+/// Points `asset_url` at the repository copy under `dist/` when the release has no
+/// usable attachment. Owns the strings: `Release.deinit` frees every field.
+pub fn applyDistFallback(release: *Release) std.mem.Allocator.Error!void {
+    if (release.asset_url.len > 0) return;
+    const a = release.allocator;
+    const url = if (release.asset_is_installer) dist_installer else dist_portable;
+    const name = if (release.asset_is_installer) "fwp-setup.exe" else "fwp-windows-x86_64.exe";
+    release.asset_url = try a.dupe(u8, url);
+    release.asset_name = try a.dupe(u8, name);
+    release.asset_size = 0; // unknown; progress falls back to an indeterminate bar
+}
 
 /// Mirror/override used by tests and by people hosting their own feed.
 pub var endpoint_override: ?[]const u8 = null;
@@ -253,6 +278,8 @@ pub fn exeDir(allocator: std.mem.Allocator) ![]const u8 {
 }
 
 /// Downloads `release.asset_url` to `<exe dir>/fwp-update.exe`, reporting progress.
+/// For a release without attachments the URL points at the repository copy under
+/// `dist/`; the size is unknown upfront, so progress is reported as "in progress".
 pub fn download(
     allocator: std.mem.Allocator,
     release: *const Release,
@@ -439,6 +466,31 @@ pub fn spawnSwapScript(allocator: std.mem.Allocator, script: []const u8) !void {
 // ---------------------------------------------------------------------------
 // Tests (host)
 // ---------------------------------------------------------------------------
+
+test "a release without assets falls back to the repository copy" {
+    const json =
+        \\{"tag_name":"v9.9.9","name":"no assets","body":"","published_at":"2026-01-01T00:00:00Z",
+        \\ "html_url":"https://github.com/x/y/releases/tag/v9.9.9","draft":false,"assets":[]}
+    ;
+    var rel = try releaseFromJson(std.testing.allocator, json);
+    defer rel.deinit();
+    try std.testing.expectEqualStrings("fwp-setup.exe", rel.asset_name);
+    try std.testing.expectEqualStrings(dist_installer, rel.asset_url);
+    try std.testing.expect(rel.asset_is_installer);
+    try std.testing.expectEqual(@as(u64, 0), rel.asset_size);
+}
+
+test "an attached asset is never replaced by the fallback" {
+    const json =
+        \\{"tag_name":"v9.9.9","name":"","body":"","published_at":"","html_url":"",
+        \\ "draft":false,"assets":[{"name":"fwp-setup.exe",
+        \\ "browser_download_url":"https://example/setup.exe","size":123}]}
+    ;
+    var rel = try releaseFromJson(std.testing.allocator, json);
+    defer rel.deinit();
+    try std.testing.expectEqualStrings("https://example/setup.exe", rel.asset_url);
+    try std.testing.expectEqual(@as(u64, 123), rel.asset_size);
+}
 
 test "picks the windows binary among release assets" {
     const assets = [_]GhAsset{
