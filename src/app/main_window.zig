@@ -716,7 +716,7 @@ pub const MainWindow = struct {
                 iy += 22;
             }
             if (rel.asset_name.len == 0) {
-                k.caption("В релизе нет .exe — сборка публикуется workflow при теге.", card.x + pad, iy, card.w - pad * 2);
+                k.caption("В релизе нет .exe. Скачайте установщик со страницы релиза.", card.x + pad, iy, card.w - pad * 2);
                 iy += 22;
             } else if (rel.asset_is_installer) {
                 k.caption("Обновление через установщик: он сам заменит файлы и перезапустит fwp.", card.x + pad, iy, card.w - pad * 2);
